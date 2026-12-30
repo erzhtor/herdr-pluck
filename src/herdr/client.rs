@@ -1,5 +1,6 @@
 use crate::herdr::context::HerdrContext;
 use crate::herdr::layout::LayoutSnapshot;
+use crate::herdr::observe;
 use crate::herdr::protocol;
 use crate::herdr::socket::UnixSocketTransport;
 use crate::model::PaneId;
@@ -40,6 +41,8 @@ pub struct AppliedLayout {
 pub trait HerdrClient {
     fn pane_layout(&mut self, pane: &PaneId) -> Result<LayoutSnapshot>;
     fn pane_read_visible(&mut self, pane: &PaneId, lines: u16) -> Result<String>;
+    /// Renders the visible pane as ANSI, including OSC 8 links.
+    fn pane_frame(&mut self, pane: &PaneId, cols: u16, rows: u16) -> Result<String>;
     fn apply_layout(
         &mut self,
         workspace_id: &str,
@@ -93,6 +96,10 @@ impl HerdrClient for SocketHerdrClient {
     fn pane_read_visible(&mut self, pane: &PaneId, lines: u16) -> Result<String> {
         let (id, value) = self.call("pane.read", protocol::pane_read_params(&pane.0, lines))?;
         protocol::pane_read(value, &id)
+    }
+
+    fn pane_frame(&mut self, pane: &PaneId, cols: u16, rows: u16) -> Result<String> {
+        observe::capture_frame(pane, cols, rows)
     }
 
     fn apply_layout(

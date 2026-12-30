@@ -2,6 +2,7 @@ pub mod client;
 pub mod context;
 pub mod executor;
 pub mod layout;
+mod observe;
 mod protocol;
 pub mod snapshot;
 mod socket;

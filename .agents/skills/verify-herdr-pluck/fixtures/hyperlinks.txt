@@ -1,0 +1,7 @@
+hidden   ]8;;https://linear.app/x/issue/AGE-7942/full-path?a=1#frag\AGE-7942]8;;\, then text
+wrapped  see ]8;;https://github.com/o/r/actions/runs/123?pr=1#summary\it passed on the]8;;\
+         ]8;;https://github.com/o/r/actions/runs/123?pr=1#summary\first attempt]8;;\ yesterday
+plain    https://example.com/docs and src/main.rs at 1a63023f
+wide     ]8;;https://wide.example.com/x\リンク]8;;\ end
+file     ]8;;file:///tmp/herdr-pluck/a.txt\src/a.txt]8;;\
+end-of-fixture

@@ -1,6 +1,7 @@
 pub mod terminal;
 
 use crate::hints::HintAssignments;
+use crate::hyperlinks::is_continuation;
 use crate::model::{
     LogicalLineVisualSegment, MatchSpan, Rect, RenderLine, RenderSpan, RenderStyle, VisibleViewport,
 };
@@ -62,13 +63,17 @@ pub fn render_visible_inline_hints(
     }
 
     for assignment in assignments.assignments() {
+        let mut hint = assignment.hint.as_str();
         for occurrence in &assignment.occurrences {
-            apply_visible_occurrence(
+            if !is_continuation(occurrence) {
+                hint = &assignment.hint;
+            }
+            hint = apply_visible_occurrence(
                 &mut cells,
                 &viewport.rows,
                 &viewport.segments,
                 occurrence,
-                &assignment.hint,
+                hint,
             );
         }
     }
@@ -114,13 +119,14 @@ fn row_cells(row: &str, width: usize) -> Vec<Cell> {
     cells
 }
 
-fn apply_visible_occurrence(
+/// Draws one occurrence and returns the hint letters that did not fit on it.
+fn apply_visible_occurrence<'a>(
     cells: &mut [Vec<Cell>],
     rows: &[String],
     segments: &[LogicalLineVisualSegment],
     occurrence: &MatchSpan,
-    hint: &str,
-) {
+    hint: &'a str,
+) -> &'a str {
     let mut positions = Vec::new();
     for segment in segments
         .iter()
@@ -151,7 +157,7 @@ fn apply_visible_occurrence(
     }
 
     if positions.is_empty() {
-        return;
+        return hint;
     }
 
     for &(row, col) in &positions {
@@ -160,12 +166,20 @@ fn apply_visible_occurrence(
         }
     }
 
+    let drawn = positions.len();
     for ((row, col), hint_ch) in positions.into_iter().zip(hint.chars()) {
         if let Some(cell) = cells.get_mut(row).and_then(|row| row.get_mut(col)) {
             cell.text = hint_ch.to_string();
             cell.style = RenderStyle::Hint;
         }
+        // Replacing a wide character leaves its second cell empty, which would shift the row.
+        if let Some(cell) = cells.get_mut(row).and_then(|row| row.get_mut(col + 1)) {
+            if cell.text.is_empty() {
+                cell.text = " ".to_string();
+            }
+        }
     }
+    hint.get(drawn..).unwrap_or_default()
 }
 
 fn cells_to_render_line(cells: Vec<Cell>) -> RenderLine {
@@ -581,6 +595,67 @@ mod tests {
                     (RenderStyle::Unmatched, "   "),
                 ],
             ],
+        );
+    }
+
+    #[test]
+    fn wrapped_hyperlink_shows_one_hint_even_when_it_starts_in_the_last_cell() {
+        let frame = crate::hyperlinks::PaneFrame::parse(
+            "\x1b[1;1Habc \x1b]8;;https://a.test\x1b\\d\x1b[2;2Hefg\x1b]8;;\x1b\\",
+        );
+        let viewport = crate::viewport::map_visible_viewport(frame.rows().to_vec(), 6, 2);
+        let spans = frame.link_spans(&viewport);
+        let render = |hint| {
+            let assignments =
+                HintAssignments::new(vec![assignment(hint, "https://a.test", spans.clone())]);
+            render_visible_inline_hints(&viewport, &assignments, 6, 2)
+        };
+
+        assert_rows(
+            &render("a"),
+            &[
+                &[
+                    (RenderStyle::Unmatched, "abc "),
+                    (RenderStyle::Hint, "a"),
+                    (RenderStyle::Unmatched, " "),
+                ],
+                &[
+                    (RenderStyle::Unmatched, " "),
+                    (RenderStyle::Match, "efg"),
+                    (RenderStyle::Unmatched, "  "),
+                ],
+            ],
+        );
+        assert_rows(
+            &render("as"),
+            &[
+                &[
+                    (RenderStyle::Unmatched, "abc "),
+                    (RenderStyle::Hint, "a"),
+                    (RenderStyle::Unmatched, " "),
+                ],
+                &[
+                    (RenderStyle::Unmatched, " "),
+                    (RenderStyle::Hint, "s"),
+                    (RenderStyle::Match, "fg"),
+                    (RenderStyle::Unmatched, "  "),
+                ],
+            ],
+        );
+    }
+
+    #[test]
+    fn hint_over_wide_character_keeps_row_width() {
+        let viewport = crate::viewport::map_visible_viewport(vec!["界x y".to_string()], 6, 1);
+        let assignments = HintAssignments::new(vec![assignment("a", "u", vec![span("界x", 0, 0)])]);
+
+        assert_rows(
+            &render_visible_inline_hints(&viewport, &assignments, 6, 1),
+            &[&[
+                (RenderStyle::Hint, "a"),
+                (RenderStyle::Match, " x"),
+                (RenderStyle::Unmatched, " y "),
+            ]],
         );
     }
 

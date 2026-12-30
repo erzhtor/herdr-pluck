@@ -26,6 +26,7 @@ A proof of a change is the new behavior **plus** the existing journeys that shar
 | --- | --- |
 | Built-in patterns, trimming, overlap rules (`src/patterns.rs`) | All of [pluck-copy](./pluck-copy.md), all of [custom-patterns](./custom-patterns.md), and "Only URLs are hinted" from [open-url](./open-url.md) |
 | Custom pattern loading or discovery (`src/config.rs`) | All of [custom-patterns](./custom-patterns.md) |
+| Hyperlinks (`src/hyperlinks.rs`, `src/herdr/observe.rs`) | All of [hyperlinks](./hyperlinks.md), plus "Hint every built-in" from [pluck-copy](./pluck-copy.md) and "Only URLs are hinted" from [open-url](./open-url.md) |
 | Hint assignment (`src/hints.rs`) | "Duplicates share a hint" and "Two-letter hints" from [pluck-copy](./pluck-copy.md) |
 | Rendering (`src/renderer*`, `src/viewport.rs`, `src/picker/render.rs`) | "Hint every built-in", "Two-letter hints", the [open-url](./open-url.md) empty state, and "Siblings are blank" from [split-layouts](./split-layouts.md) |
 | Key handling or picker lifecycle (`src/picker/session.rs`) | "Copy", "Two-letter hints", and "Cancel" from [pluck-copy](./pluck-copy.md), plus the [open-url](./open-url.md) empty state |
@@ -63,5 +64,6 @@ Keep implementation details out unless they explain a gotcha.
 
 - [Pluck a visible token](./pluck-copy.md) covers built-in token types, duplicate hints, trailing punctuation, two-letter hints, the empty state, and cancel.
 - [Open a visible URL](./open-url.md) covers URL-only hinting, launching `http(s)://` and `file://` URLs, the clipboard staying untouched, and the empty state.
+- [Hyperlinks](./hyperlinks.md) covers OSC 8 links whose URL is not visible, wrapped links, and `file://` links.
 - [Custom patterns](./custom-patterns.md) covers global and project-local patterns, `match` captures, and priority over built-ins.
 - [Split layouts](./split-layouts.md) covers mirroring the source layout, hinting only the target pane, and returning focus to the source pane.

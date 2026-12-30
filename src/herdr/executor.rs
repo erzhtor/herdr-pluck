@@ -1,8 +1,10 @@
 use crate::herdr::client::{HerdrClient, LaunchLayoutNode};
 use crate::herdr::layout::{derive_layout_recreation_plan, derive_source_geometry};
 use crate::herdr::snapshot::{build_source_snapshot, PickerLaunchFiles};
+use crate::hyperlinks::PaneFrame;
 use crate::model::{
     LayoutNode, PaneId, PatternSpec, PickerAction, PickerReturnContext, PickerSnapshot,
+    SourceGeometrySnapshot, VisibleViewport,
 };
 use crate::viewport::map_visible_viewport;
 use anyhow::{bail, Context, Result};
@@ -25,13 +27,7 @@ pub fn launch_layout_tab_picker<C: HerdrClient>(
         bail!("target pane {target} has zero visible content height");
     }
 
-    let visible_text = client.pane_read_visible(target, read_lines)?;
-
-    let viewport = map_visible_viewport(
-        visible_text.lines().map(str::to_string).collect(),
-        geometry.source_content_rect.width,
-        read_lines,
-    );
+    let viewport = capture_viewport(client, target, &geometry)?;
 
     let return_context = PickerReturnContext {
         return_tab_id: layout
@@ -93,6 +89,32 @@ pub fn launch_layout_tab_picker<C: HerdrClient>(
     }
 
     Ok(())
+}
+
+/// Captures the visible rows with their hyperlinks, or only the rows if Herdr cannot provide a frame.
+fn capture_viewport<C: HerdrClient>(
+    client: &mut C,
+    target: &PaneId,
+    geometry: &SourceGeometrySnapshot,
+) -> Result<VisibleViewport> {
+    let outer = geometry.source_outer_rect;
+    let width = geometry.source_content_rect.width;
+    let height = geometry.source_content_rect.height;
+
+    match client.pane_frame(target, outer.width, outer.height) {
+        Ok(ansi) => {
+            let frame = PaneFrame::parse(&ansi).last_rows(height as usize);
+            let mut viewport = map_visible_viewport(frame.rows().to_vec(), width, height);
+            viewport.hyperlinks = frame.link_spans(&viewport);
+            Ok(viewport)
+        }
+        Err(error) => {
+            eprintln!("Herdr Pluck: hyperlinks unavailable: {error:#}");
+            let text = client.pane_read_visible(target, height)?;
+            let rows = text.lines().map(str::to_string).collect();
+            Ok(map_visible_viewport(rows, width, height))
+        }
+    }
 }
 
 fn convert_layout(
@@ -200,14 +222,13 @@ mod tests {
     use super::*;
     use crate::herdr::client::AppliedLayout;
     use crate::herdr::layout::{LayoutPane, LayoutSnapshot};
-    use crate::model::{
-        PaneTextCaptureMode, Rect, SourcePaneSnapshot, SplitDirection, VisibleViewport,
-    };
+    use crate::model::{PaneTextCaptureMode, Rect, SourcePaneSnapshot, SplitDirection};
     use anyhow::anyhow;
 
     #[derive(Default)]
     struct FakeClient {
         layout: Option<LayoutSnapshot>,
+        frame: Option<String>,
         calls: Vec<String>,
         launch_paths: Option<(std::path::PathBuf, std::path::PathBuf)>,
         fail_focus_pane: bool,
@@ -223,6 +244,11 @@ mod tests {
         fn pane_read_visible(&mut self, _pane: &PaneId, lines: u16) -> Result<String> {
             self.calls.push(format!("pane_read:{lines}"));
             Ok("https://example.com".into())
+        }
+
+        fn pane_frame(&mut self, _pane: &PaneId, cols: u16, rows: u16) -> Result<String> {
+            self.calls.push(format!("pane_frame:{cols}x{rows}"));
+            self.frame.take().context("observe unsupported")
         }
 
         fn apply_layout(
@@ -314,6 +340,7 @@ mod tests {
                     rows: Vec::new(),
                     logical_lines: Vec::new(),
                     segments: Vec::new(),
+                    hyperlinks: Vec::new(),
                 }),
                 capture_mode: PaneTextCaptureMode::ExactVisibleUnwrapped,
             },
@@ -393,6 +420,7 @@ mod tests {
             client.calls,
             [
                 "pane_layout",
+                "pane_frame:80x24",
                 "pane_read:24",
                 "apply:w1",
                 "focus_pane:w1:p2"
@@ -406,6 +434,23 @@ mod tests {
             ready_path: ready,
         };
         files.cleanup().unwrap();
+    }
+
+    #[test]
+    fn frame_supplies_rows_and_hyperlinks_from_one_capture() {
+        let mut client = FakeClient {
+            frame: Some("\x1b[2;1Hsee \x1b]8;;https://a.test/x\x1b\\docs\x1b]8;;\x1b\\   ".into()),
+            ..FakeClient::default()
+        };
+        let target = PaneId::new("w1:p1");
+        let geometry = derive_source_geometry(&source_layout(false), &target);
+
+        let viewport = capture_viewport(&mut client, &target, &geometry).unwrap();
+
+        assert_eq!(client.calls, ["pane_frame:80x24"]);
+        assert_eq!(viewport.rows[1], "see docs");
+        assert_eq!(viewport.hyperlinks[0].text, "https://a.test/x");
+        assert_eq!(viewport.hyperlinks[0].line, 1);
     }
 
     #[test]

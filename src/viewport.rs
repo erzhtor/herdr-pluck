@@ -44,6 +44,7 @@ pub fn map_visible_viewport(rows: Vec<String>, width: u16, height: u16) -> Visib
         rows,
         logical_lines,
         segments,
+        hyperlinks: Vec::new(),
     }
 }
 

@@ -131,6 +131,9 @@ pub struct VisibleViewport {
     pub rows: Vec<String>,
     pub logical_lines: Vec<String>,
     pub segments: Vec<LogicalLineVisualSegment>,
+    /// OSC 8 link labels; each span's text is the link target, not the visible label.
+    #[serde(default)]
+    pub hyperlinks: Vec<MatchSpan>,
 }
 
 /// Maps a logical byte range onto a row/column range in the exact visible viewport.

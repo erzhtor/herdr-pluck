@@ -165,6 +165,8 @@ For `trace_id=abc123`, this pattern highlights and copies only `abc123`.
 
 Lower `priority` values win overlapping matches. If omitted, custom pattern priority defaults to `25`.
 
+Links that a program prints as a label only (OSC 8 hyperlinks, such as rendered markdown links) are hinted too, and both actions use the URL behind the label. `file://` links are the exception when copying: the visible path is copied.
+
 When identical text appears more than once, every visible occurrence shows the same hint and copies the same text.
 
 ## Releasing binaries

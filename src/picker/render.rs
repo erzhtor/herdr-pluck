@@ -1,5 +1,6 @@
 use crate::config::compile_pattern_specs;
 use crate::hints::{assign_hints, HintAssignments};
+use crate::hyperlinks::merge_hyperlinks;
 use crate::model::{
     PickerAction, PickerOutcome, PickerSnapshot, RenderLine, RenderSpan, RenderStyle,
 };
@@ -45,6 +46,10 @@ pub fn build_picker_view(snapshot: &PickerSnapshot) -> PickerView {
             find_matches(logical_lines, &custom_patterns)
         }
         PickerAction::OpenUrl => find_openable_urls(logical_lines),
+    };
+    let matches = match &snapshot.source.visible_viewport {
+        Some(viewport) => merge_hyperlinks(matches, &viewport.hyperlinks, snapshot.action),
+        None => matches,
     };
     let assignments = assign_hints(matches.clone());
 

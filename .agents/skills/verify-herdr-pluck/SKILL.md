@@ -115,6 +115,7 @@ Never run `herdr server stop` or `herdr session stop` yourself, never kill Herdr
 
 - `scripts/pluck-verify` is the only helper. It is executable. Run `$V --help` for the subcommand list.
 - `fixtures/tokens.txt` holds every built-in token type, a duplicate path, and a URL with a trailing period.
+- `fixtures/hyperlinks.txt` holds OSC 8 links: a hidden URL, a link wrapped over two rows, a wide-character label, and a `file://` link.
 - `fixtures/many.txt` holds 30 unique IPs, which forces two-letter hints.
 - `fixtures/no-urls.txt` holds tokens but no URLs, for the open-url empty state.
 - `fixtures/custom-patterns.txt` holds text matched only by the custom patterns.
